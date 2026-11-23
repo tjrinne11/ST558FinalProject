@@ -2,3 +2,42 @@
 title: "ST558 Final Project Tomas Rinne"
 format: html
 ---
+
+```{r}
+
+# Load Packages
+library(tidyverse)
+library(tidymodels)
+library(ranger)
+library(rpart)
+library(rpart.plot)
+
+
+
+```
+
+Read Data and Pre-process
+
+```{r}
+
+#convert categorical variables to factors 
+census_data <- read_csv("data/nc_census_pums.csv", show_col_types = FALSE) %>%
+  mutate(
+    sex = factor(sex, levels = c("Female", "Male")),
+    education = factor(
+      education,
+      levels = c(
+        "High School or Less",
+        "Some College / Associate",
+        "Bachelor's Degree",
+        "Advanced Degree"
+      )
+    ),
+    age = as.numeric(age),
+    gas_cost = as.numeric(gas_cost),
+    rent_burden = as.numeric(rent_burden)
+  ) %>%
+  drop_na(gas_cost, age, sex, education, rent_burden)
+
+glimpse(census_data)
+```
