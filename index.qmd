@@ -16,7 +16,7 @@ library(rpart.plot)
 
 ```
 
-Read Data and Pre-process
+#### Read Data and Pre-process
 
 ```{r}
 
@@ -41,3 +41,21 @@ census_data <- read_csv("data/nc_census_pums.csv", show_col_types = FALSE) %>%
 
 glimpse(census_data)
 ```
+
+#### 70/30 Train/Test Split & 5-Fold CV
+
+```{r}
+set.seed(123)
+data_split <- initial_split(census_data, prop = 0.70)
+train_data <- training(data_split)
+test_data  <- testing(data_split)
+
+# 5-fold cv on the training set
+set.seed(558)
+cv_folds <- vfold_cv(train_data, v = 5)
+
+# model using 4 predictors 
+model_recipe <- recipe(gas_cost ~ age + sex + education + rent_burden, data = train_data)
+```
+
+
