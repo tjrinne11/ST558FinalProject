@@ -59,3 +59,64 @@ model_recipe <- recipe(gas_cost ~ age + sex + education + rent_burden, data = tr
 ```
 
 
+### Justification
+Why **RMSE** is chosen:
+- Units: RMSE is measured in the original units of the response variable (dollars).
+- Penalty on large errors: Squaring residuals penalizes extreme errors far more than small errors.
+- Metric Set Definition:
+```{r}
+
+model_metrics <- metric_set(rmse, mae) 
+
+```
+
+
+
+### Model Family 1: Regression Tree
+1. Recursive binary splitting, RSS reduction, leaf node averages, and cost-complexity pruning ($\alpha$).
+2. Code:
+```{r}
+# Tree specification with tuning parameters
+tree_spec <- decision_tree(
+  cost_complexity = tune(),
+  tree_depth = tune(),
+  min_n = tune()
+) %>%
+  set_engine("rpart") %>%
+  set_mode("regression")
+
+tree_wf <- workflow() %>%
+  add_recipe(model_recipe) %>%
+  add_model(tree_spec)
+
+# Custom tuning grid
+tree_grid <- grid_regular(
+  cost_complexity(range = c(-4, -1)),
+  tree_depth(range = c(3, 8)),
+  min_n(range = c(10, 50)),
+  levels = c(cost_complexity = 4, tree_depth = 3, min_n = 3)
+)
+
+# Tune via 5-fold CV
+set.seed(558)
+tree_res <- tune_grid(
+  tree_wf,
+  resamples = cv_folds,
+  grid = tree_grid,
+  metrics = model_metrics
+)
+
+# Best tree
+best_tree_params <- select_best(tree_res, metric = "rmse")
+final_tree_wf <- finalize_workflow(tree_wf, best_tree_params)
+fitted_tree <- fit(final_tree_wf, data = train_data)
+
+# Visualize the tree
+rpart.plot(
+  extract_fit_engine(fitted_tree),
+  type = 2,
+  extra = 101,
+  under = TRUE,
+  box.palette = "Blues"
+)
+```
