@@ -1,8 +1,19 @@
 ---
 title: "ST558 Final Project Tomas Rinne"
 format: html
+execute:
+  warning: false
+  message: false
 ---
 
+### Introduction
+This project uses data from the 2024 U.S. Census Bureau American Community Survey (ACS) 1-Year Public Use Microdata Sample (PUMS) for North Carolina, continuing the analysis from Project 2. The cleaned dataset (nc_census_pums.csv) contains individual records with demographic, educational, and housing-expense information.
+
+Our goal is to build and compare predictive models: a Regression Tree and a Random Forest, to predict monthly household gas cost (gas_cost, in USD) using four demographic and financial predictors:
+- age: Age of the individual in years (numeric)
+- sex: Sex of the individual (Female or Male)
+- education: Highest level of educational attainment (High School or Less, Some College / Associate, Bachelor's Degree, Advanced Degree)
+- rent_burden: Gross rent as a percentage of household income, or GRPIP (numeric)
 ```{r}
 
 # Load Packages
@@ -73,8 +84,8 @@ model_metrics <- metric_set(rmse, mae)
 
 
 ### Model Family 1: Regression Tree
-1. Recursive binary splitting, RSS reduction, leaf node averages, and cost-complexity pruning ($\alpha$).
-2. Code:
+A regression tree predicts a numeric outcome (like monthly gas cost) by asking a series of simple yes/no questions about the predictors. Starting at the top of the tree, the model looks at all predictors and picks the single split (for example, age >= 45 or rent_burden < 10) that best separates the data into groups with similar gas costs. It repeats this splitting process down each branch until it reaches the bottom "leaves." Any new observation follows the flowchart down to a leaf, and its predicted value is simply the average gas cost of the training data in that leaf. Because a tree that grows too deep will memorize noise in the training data (overfitting), we tune hyperparameters like cost_complexity, tree_depth, and min_n to keep the tree a sensible size.
+Code:
 ```{r}
 # Tree specification with tuning parameters
 tree_spec <- decision_tree(
@@ -119,4 +130,102 @@ rpart.plot(
   under = TRUE,
   box.palette = "Blues"
 )
+```
+
+
+### Model Family 2: Random Forest
+
+A random forest builds on a basic regression tree by combining hundreds of different trees together into an "ensemble" and averaging their predictions. A single regression tree is easy to understand, but it can be unstable, small changes in the training data can produce a very different tree and less accurate predictions. A random forest fixes this in two ways.First is Bootstrapping (Bagging), here each tree in the forest is trained on a slightly different random sample of the training data. Secondly, Random Predictor Selection (mtry): At each split in a tree, the model is only allowed to choose from a random subset of predictors rather than all of them. This prevents one strong predictor from dominating every tree and makes the trees more diverse.
+By averaging the predictions across many diverse trees, a random forest smooths out the errors of individual trees and generally achieves better prediction accuracy on new data
+
+Both of these tools are used to de-correlate trees so the variance formula 
+$\text{Var}(\bar{T}) = \rho \sigma^2 + \frac{1-\rho}{B}\sigma^2$ is minimized.
+Code:
+
+```{r}
+# Random Forest specification tuning mtry and min_n
+rf_spec <- rand_forest(
+  mtry = tune(),
+  trees = 150,
+  min_n = tune()
+) %>%
+  set_engine("ranger", importance = "impurity") %>%
+  set_mode("regression")
+
+rf_wf <- workflow() %>%
+  add_recipe(model_recipe) %>%
+  add_model(rf_spec)
+
+# Custom grid explicitly varying mtry across all 4 predictors
+rf_grid <- grid_regular(
+  mtry(range = c(1, 4)),
+  min_n(range = c(10, 40)),
+  levels = c(mtry = 4, min_n = 3)
+)
+
+# Tune via 5-fold CV
+set.seed(558)
+rf_res <- tune_grid(
+  rf_wf,
+  resamples = cv_folds,
+  grid = rf_grid,
+  metrics = model_metrics
+)
+
+# Best Random Forest
+best_rf_params <- select_best(rf_res, metric = "rmse")
+final_rf_wf <- finalize_workflow(rf_wf, best_rf_params)
+fitted_rf <- fit(final_rf_wf, data = train_data)
+
+# Plot Variable Importance
+rf_eng <- extract_fit_engine(fitted_rf)
+tibble(
+  Variable = names(ranger::importance(rf_eng)),
+  Importance = as.numeric(ranger::importance(rf_eng))
+) %>%
+  ggplot(aes(x = reorder(Variable, Importance), y = Importance)) +
+  geom_col(fill = "#2980b9", width = 0.6) +
+  coord_flip() +
+  labs(title = "Random Forest Variable Importance", x = "Predictor", y = "Impurity Reduction")
+
+```
+
+### Final Model Selection (Compare on Test Set)
+Use `last_fit()` to fit the best tree and best random forest to the training set and evaluate on the test set:
+
+```{r}
+set.seed(123)
+# Fit and evaluate on test set
+tree_test_fit <- last_fit(final_tree_wf, split = data_split, metrics = model_metrics)
+rf_test_fit   <- last_fit(final_rf_wf,   split = data_split, metrics = model_metrics)
+
+# Summary table
+bind_rows(
+  collect_metrics(tree_test_fit) %>% mutate(Model = "Regression Tree"),
+  collect_metrics(rf_test_fit)   %>% mutate(Model = "Random Forest")
+) %>%
+  select(Model, .metric, .estimate) %>%
+  pivot_wider(names_from = .metric, values_from = .estimate) %>%
+  knitr::kable(digits = 3)
+```
+Based on our primary evaluation metric (RMSE), the Random Forest outperforms the Regression Tree on the held-out test set (120.165 vs. 120.312), so we select the Random Forest as our overall winning model and refit it to the entire dataset.
+
+
+### Fit Winner to the Entire Dataset
+Fit the winning Random Forest model to the full dataset:
+
+```{r}
+# Fit winning Random Forest to the entire dataset
+final_production_model <- fit(final_rf_wf, data = census_data)
+
+# Verify with default values
+default_obs <- tibble(
+  age = mean(census_data$age),
+  sex = factor("Female", levels = levels(census_data$sex)),
+  education = factor("Some College / Associate", levels = levels(census_data$education)),
+  rent_burden = mean(census_data$rent_burden)
+)
+
+predict(final_production_model, new_data = default_obs)
+
 ```
