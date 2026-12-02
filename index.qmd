@@ -208,7 +208,7 @@ bind_rows(
   pivot_wider(names_from = .metric, values_from = .estimate) %>%
   knitr::kable(digits = 3)
 ```
-Based on our primary evaluation metric (RMSE), the Random Forest outperforms the Regression Tree on the held-out test set (120.165 vs. 120.312), so we select the Random Forest as our overall winning model and refit it to the entire dataset.
+Based on our primary evaluation metric (RMSE), the Random Forest outperforms the Regression Tree on the held-out test set (120.163 vs. 120.312), so we select the Random Forest as our overall winning model and refit it to the entire dataset.
 
 
 ### Fit Winner to the Entire Dataset
