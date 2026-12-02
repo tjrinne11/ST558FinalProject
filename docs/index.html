@@ -167,6 +167,10 @@ window.Quarto = {
 </header>
 
 
+<section id="introduction" class="level3">
+<h3 class="anchored" data-anchor-id="introduction">Introduction</h3>
+<p>This project uses data from the 2024 U.S. Census Bureau American Community Survey (ACS) 1-Year Public Use Microdata Sample (PUMS) for North Carolina, continuing the analysis from Project 2. The cleaned dataset (nc_census_pums.csv) contains individual records with demographic, educational, and housing-expense information.</p>
+<p>Our goal is to build and compare predictive models: a Regression Tree and a Random Forest, to predict monthly household gas cost (gas_cost, in USD) using four demographic and financial predictors: - age: Age of the individual in years (numeric) - sex: Sex of the individual (Female or Male) - education: Highest level of educational attainment (High School or Less, Some College / Associate, Bachelor’s Degree, Advanced Degree) - rent_burden: Gross rent as a percentage of household income, or GRPIP (numeric)</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load Packages</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
@@ -225,6 +229,7 @@ $ weight      &lt;dbl&gt; 52, 14, 163, 43, 27, 89, 34, 46, 62, 16, 16, 129, 58, 
 <span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># model using 4 predictors </span></span>
 <span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>model_recipe <span class="ot">&lt;-</span> <span class="fu">recipe</span>(gas_cost <span class="sc">~</span> age <span class="sc">+</span> sex <span class="sc">+</span> education <span class="sc">+</span> rent_burden, <span class="at">data =</span> train_data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</section>
 </section>
 <section id="justification" class="level3">
 <h3 class="anchored" data-anchor-id="justification">Justification</h3>
