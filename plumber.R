@@ -34,7 +34,7 @@ model_recipe <- recipe(
 )
 
 # Use the winning hyperparameters from your vignette
-rf_spec <- rand_forest(mtry = 1, trees = 150, min_n = 10) %>%
+rf_spec <- rand_forest(mtry = 1, trees = 150, min_n = 40) %>%
   set_engine("ranger") %>%
   set_mode("regression")
 
@@ -105,4 +105,3 @@ function(age = 43.68, sex = "Female", education = "Some College / Associate", re
 # 3. 65-year-old Female, Advanced Degree, 0% rent burden:
 #    httr::GET("http://localhost:8000/pred", query = list(age = 65, sex = "Female", education = "Advanced Degree", rent_burden = 0)) |> httr::content()
 #    # or curl: curl -X GET "http://localhost:8000/pred?age=65&sex=Female&education=Advanced%20Degree&rent_burden=0"
-# ==============================================================================
